@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="Semi-DPO reframes diffusion preference optimization as semi-supervised learning to handle noisy multi-dimensional visual preferences.">
+  <meta name="keywords" content="Semi-DPO, Preference Optimization, Diffusion Models, Semi-Supervised Learning, Noisy Labels, Text-to-Image">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semi-DPO: Learning from Noisy Preferences</title>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="icon" href="./static/images/favicon.svg">
+
+  <style>
+    :root {
+      --accent: #0f766e;
+      --accent-2: #ef4444;
+      --accent-soft: rgba(15, 118, 110, 0.10);
+    }
+  </style>
+
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script defer src="./static/js/index.js"></script>
+</head>
+<body>
+
+<section class="hero publication-hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop has-text-centered">
+      <h1 class="title is-2 publication-title">Learning from Noisy Preferences:<br>A Semi-Supervised Learning Approach to Direct Preference Optimization</h1>
+      <div class="is-size-5 publication-authors">
+        <span class="author-block">Xinxin Liu,</span>
+        <span class="author-block"><a href="https://liming-ai.github.io/">Ming Li</a>,</span>
+        <span class="author-block"><a href="https://zonglinl.github.io/">Zonglin Lyu</a>,</span>
+        <span class="author-block"><a href="https://42shawn.github.io/">Yuzhang Shang</a>,</span>
+        <span class="author-block"><a href="https://www.crcv.ucf.edu/chenchen/">Chen Chen</a></span>
+      </div>
+      <div class="publication-authors is-size-6">
+        <span class="author-block">University of Central Florida</span>
+      </div>
+      <div class="publication-conference">ICLR 2026</div>
+      <p class="publication-subtitle">
+        Semi-DPO treats noisy preference pairs as a semi-supervised learning problem, filtering a clean subset with multi-reward consensus and then correcting the rest with timestep-conditional pseudo-labels.
+      </p>
+      <div class="publication-links">
+        <span class="link-block">
+          <a href="#method" class="button is-normal is-rounded is-dark">
+            <span class="icon"><i class="fas fa-project-diagram"></i></span>
+            <span>Method</span>
+          </a>
+        </span>
+        <span class="link-block">
+          <a href="#results" class="button is-normal is-rounded is-dark">
+            <span class="icon"><i class="fas fa-chart-line"></i></span>
+            <span>Results</span>
+          </a>
+        </span>
+        <span class="link-block">
+          <a href="#bibtex" class="button is-normal is-rounded is-light">
+            <span class="icon"><i class="fas fa-quote-right"></i></span>
+            <span>BibTeX</span>
+          </a>
+        </span>
+        <span class="link-block">
+          <span class="status-chip">
+            <i class="fas fa-hourglass-half"></i>
+            Code (Under Review)
+          </span>
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section teaser">
+  <div class="container is-max-desktop">
+    <div class="section-shell figure-card">
+      <div class="figure-frame">
+        <img src="./static/images/motivation.png" alt="Semi-DPO motivation figure showing noisy multi-dimensional preferences.">
+      </div>
+      <div class="figure-caption">
+        <strong>Binary winner/loser labels collapse multi-dimensional visual preferences into noisy supervision.</strong>
+        Semi-DPO addresses this by turning dimensionally conflicted preferences into cleaner timestep-aware signals that can be refined through self-training.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-anchor" id="abstract">
+  <div class="container is-max-desktop">
+    <div class="section-shell">
+      <h2 class="section-title">Abstract</h2>
+      <p class="section-description">
+        The central claim is that human visual preference is inherently multi-dimensional, but open preference datasets compress that into a single holistic label. That mismatch creates contradictory gradients and unstable optimization.
+      </p>
+      <div class="content has-text-justified">
+        <p>
+          Human visual preferences are inherently multi-dimensional, encompassing aesthetics, detail fidelity, and semantic alignment. Existing datasets, however, provide only single holistic annotations, so an image pair with mixed strengths and weaknesses is still reduced to a single winner-loser label. The paper argues that this creates severe label noise for Diffusion-DPO.
+        </p>
+        <p>
+          Semi-DPO reframes the problem as <strong>semi-supervised learning under noisy labels</strong>. It first extracts a high-confidence clean subset via consensus across multiple reward models, then treats the remaining data as unlabeled and iteratively pseudo-labels it with the diffusion model’s own timestep-wise preference signal.
+        </p>
+        <p>
+          In the reported experiments, this strategy achieves state-of-the-art performance on multiple preference-alignment benchmarks without introducing extra human annotation or training an explicit reward model during the final alignment stage.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="summary-grid">
+      <div class="card-surface">
+        <h3>Multi-dimensional conflict</h3>
+        <p>Preferred images can win on composition while losing on texture or alignment. A single overall label hides those conflicts and injects contradictory gradients.</p>
+      </div>
+      <div class="card-surface">
+        <h3>Consensus filtering</h3>
+        <p>The paper filters Pick-a-Pic V2 with five proxy reward models and keeps only unanimous pairs as a reliable clean set for cold-start training.</p>
+      </div>
+      <div class="card-surface">
+        <h3>Iterative self-training</h3>
+        <p>The diffusion model acts as its own implicit classifier, generating timestep-conditional pseudo-labels for noisy data and retraining on the confident subset.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-anchor" id="method">
+  <div class="container is-max-desktop">
+    <div class="section-shell">
+      <h2 class="section-title">Method</h2>
+      <p class="section-description">
+        Semi-DPO first finds a trustworthy clean subset, then uses the diffusion model’s own per-timestep margin as an implicit preference classifier for the rest of the training data.
+      </p>
+
+      <div class="equation-box">
+        \[
+          \mathcal{L}_{\mathrm{Semi\text{-}DPO}}^{(i)}(\theta)
+          = \mathcal{L}_{\mathrm{labeled}}(\theta)
+          + \mathcal{L}_{\mathrm{unlabeled}}^{(i)}(\theta)
+        \]
+        <p>
+          The final objective combines a stable anchor loss on the clean labeled set with a pseudo-label loss on confident unlabeled samples. Pseudo-labels are accepted only when the model’s timestep-specific confidence exceeds a dynamic threshold.
+        </p>
+      </div>
+
+      <div class="figure-card" style="margin-bottom: 1rem;">
+        <div class="figure-frame">
+          <img src="./static/images/framework.png" alt="Semi-DPO framework figure.">
+        </div>
+        <div class="figure-caption">
+          <strong>Stage 1: Multi-reward consensus.</strong> A committee of reward models splits the original preference dataset into a small clean set and a large noisy set. <strong>Stage 2: Iterative self-training.</strong> The model pseudo-labels the noisy set with timestep-aware confidence thresholds and retrains on the accepted subset.
+        </div>
+      </div>
+
+      <div class="three-up-grid">
+        <div class="card-surface">
+          <h3>1. Multi-reward consensus</h3>
+          <p>The clean set includes only pairs on which all proxy reward models agree with the original human label.</p>
+          <div class="pill-list">
+            <span class="info-pill">PickScore</span>
+            <span class="info-pill">HPS v2</span>
+            <span class="info-pill">CLIP Score</span>
+            <span class="info-pill">Aesthetic</span>
+            <span class="info-pill">ImageReward</span>
+          </div>
+        </div>
+        <div class="card-surface">
+          <h3>2. Timestep-conditional pseudo-labeling</h3>
+          <p>The sign of the model’s per-timestep margin decides winner versus loser, while the magnitude serves as confidence.</p>
+        </div>
+        <div class="card-surface">
+          <h3>3. Dynamic thresholding</h3>
+          <p>The confidence threshold changes across diffusion intervals because prediction reliability is not uniform over timesteps.</p>
+        </div>
+      </div>
+
+      <div class="metric-grid" style="margin-top: 1rem; margin-bottom: 1rem;">
+        <div class="metric-card">
+          <div class="metric-value">851,293</div>
+          <div class="metric-label">Pick-a-Pic V2 training pairs after removing ties</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">58,960</div>
+          <div class="metric-label">unique prompts</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">176,999</div>
+          <div class="metric-label">clean consensus pairs</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">≈21%</div>
+          <div class="metric-label">portion treated as clean cold-start data</div>
+        </div>
+      </div>
+
+      <div class="details-shell">
+        <summary>Additional method visuals</summary>
+        <div class="details-content">
+          <div class="two-up-grid">
+            <div class="figure-card">
+              <div class="figure-frame">
+                <img src="./static/images/clean_vs_noisy.png" alt="Clean vs noisy samples." loading="lazy">
+              </div>
+              <div class="figure-caption">Examples of the clean consensus-labeled subset versus the noisy unlabeled subset.</div>
+            </div>
+            <div class="figure-card">
+              <div class="figure-frame">
+                <img src="./static/images/timesteps_acc.png" alt="Timestep accuracy trend." loading="lazy">
+              </div>
+              <div class="figure-caption">The paper reports that pseudo-label accuracy varies over the diffusion timeline, motivating timestep-aware thresholds.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-anchor" id="results">
+  <div class="container is-max-desktop">
+    <div class="section-shell">
+      <h2 class="section-title">Results</h2>
+      <p class="section-description">
+        Semi-DPO improves both raw reward metrics and broader compositional/image-quality benchmarks, and the qualitative examples in the manuscript show cleaner text alignment and finer visual details.
+      </p>
+
+      <div class="figure-card" style="margin-bottom: 1rem;">
+        <div class="figure-frame">
+          <img src="./static/images/qualitative.png" alt="Semi-DPO qualitative examples.">
+        </div>
+        <div class="figure-caption">
+          <strong>Qualitative comparison.</strong>
+          The main visualization figure compares Semi-DPO with several baselines on the same prompts and highlights better prompt faithfulness, cleaner detail rendering, and better preference-aligned aesthetics.
+        </div>
+      </div>
+
+      <div class="figure-card" style="margin-bottom: 1rem;">
+        <div class="figure-frame">
+          <img src="./static/images/results_overview.png" alt="Semi-DPO results overview chart." loading="lazy">
+        </div>
+        <div class="figure-caption">
+          <strong>Compact result summary from the provided source figures.</strong>
+          The manuscript’s bar chart highlights particularly large advantages on aesthetic win rate, GenEval, and MPS win rate over Diff-DPO and Diff-KTO.
+        </div>
+      </div>
+
+      <h3 class="title is-4">GenEval (50-step inference)</h3>
+      <div class="table-scroll">
+        <table class="research-table">
+          <thead>
+            <tr>
+              <th>Base model</th>
+              <th>Method</th>
+              <th>Single</th>
+              <th>Two</th>
+              <th>Counting</th>
+              <th>Colors</th>
+              <th>Position</th>
+              <th>Color/Attr.</th>
+              <th>Overall ↑</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>SD1.5</td>
+              <td>Diff-DPO</td>
+              <td>96.88</td>
+              <td>39.90</td>
+              <td>38.75</td>
+              <td>75.53</td>
+              <td>3.30</td>
+              <td>3.75</td>
+              <td>43.00</td>
+            </tr>
+            <tr>
+              <td>SD1.5</td>
+              <td>Diff-KTO</td>
+              <td>97.50</td>
+              <td>35.35</td>
+              <td>36.25</td>
+              <td>79.79</td>
+              <td>7.00</td>
+              <td>6.00</td>
+              <td>43.65</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>SD1.5</td>
+              <td><strong>Semi-DPO</strong></td>
+              <td><strong>98.75</strong></td>
+              <td><strong>49.75</strong></td>
+              <td>42.19</td>
+              <td>77.93</td>
+              <td>6.00</td>
+              <td><strong>9.25</strong></td>
+              <td><strong>47.31</strong></td>
+            </tr>
+            <tr>
+              <td>SDXL</td>
+              <td>Diff-DPO</td>
+              <td><strong>99.38</strong></td>
+              <td><strong>82.58</strong></td>
+              <td>49.06</td>
+              <td>85.11</td>
+              <td>13.05</td>
+              <td>18.55</td>
+              <td>58.02</td>
+            </tr>
+            <tr>
+              <td>SDXL</td>
+              <td>InPO</td>
+              <td>97.50</td>
+              <td>74.75</td>
+              <td>46.25</td>
+              <td>84.04</td>
+              <td>10.00</td>
+              <td>18.00</td>
+              <td>55.09</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>SDXL</td>
+              <td><strong>Semi-DPO</strong></td>
+              <td>97.50</td>
+              <td>80.81</td>
+              <td><strong>50.00</strong></td>
+              <td>86.17</td>
+              <td><strong>14.00</strong></td>
+              <td><strong>22.00</strong></td>
+              <td><strong>58.41</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="title is-4" style="margin-top: 1.75rem;">T2I-CompBench++</h3>
+      <div class="table-scroll">
+        <table class="research-table">
+          <thead>
+            <tr>
+              <th>Base model</th>
+              <th>Method</th>
+              <th>Color</th>
+              <th>Shape</th>
+              <th>Texture</th>
+              <th>2D-Spatial</th>
+              <th>3D-Spatial</th>
+              <th>Numeracy</th>
+              <th>Complex</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>SD1.5</td>
+              <td>Original</td>
+              <td>0.378</td>
+              <td>0.362</td>
+              <td>0.417</td>
+              <td>0.123</td>
+              <td>0.297</td>
+              <td>0.449</td>
+              <td>0.300</td>
+            </tr>
+            <tr>
+              <td>SD1.5</td>
+              <td>InPO</td>
+              <td><strong>0.482</strong></td>
+              <td>0.424</td>
+              <td><strong>0.493</strong></td>
+              <td>0.159</td>
+              <td><strong>0.341</strong></td>
+              <td>0.468</td>
+              <td>0.319</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>SD1.5</td>
+              <td><strong>Semi-DPO</strong></td>
+              <td>0.471</td>
+              <td><strong>0.433</strong></td>
+              <td><strong>0.493</strong></td>
+              <td><strong>0.183</strong></td>
+              <td>0.340</td>
+              <td><strong>0.481</strong></td>
+              <td><strong>0.320</strong></td>
+            </tr>
+            <tr>
+              <td>SDXL</td>
+              <td>Diff-DPO</td>
+              <td><strong>0.6941</strong></td>
+              <td><strong>0.5311</strong></td>
+              <td><strong>0.6127</strong></td>
+              <td><strong>0.2153</strong></td>
+              <td>0.3686</td>
+              <td>0.5304</td>
+              <td>0.3525</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>SDXL</td>
+              <td><strong>Semi-DPO</strong></td>
+              <td>0.6624</td>
+              <td>0.5079</td>
+              <td>0.5727</td>
+              <td>0.2133</td>
+              <td><strong>0.3723</strong></td>
+              <td><strong>0.5410</strong></td>
+              <td><strong>0.3728</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="title is-4" style="margin-top: 1.75rem;">Self-training and consensus ablations</h3>
+      <div class="two-up-grid">
+        <div>
+          <div class="table-scroll">
+            <table class="research-table">
+              <thead>
+                <tr>
+                  <th>Iteration</th>
+                  <th>ImageReward ↑</th>
+                  <th>HPS v2.1 ↑</th>
+                  <th>PickScore ↑</th>
+                  <th>MPS ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Iter0</td>
+                  <td>0.569</td>
+                  <td>0.269</td>
+                  <td>21.493</td>
+                  <td>13.039</td>
+                </tr>
+                <tr>
+                  <td>Iter1</td>
+                  <td>0.798</td>
+                  <td>0.284</td>
+                  <td>21.892</td>
+                  <td>13.495</td>
+                </tr>
+                <tr class="highlight-row">
+                  <td><strong>Iter2</strong></td>
+                  <td><strong>0.816</strong></td>
+                  <td><strong>0.287</strong></td>
+                  <td><strong>21.945</strong></td>
+                  <td><strong>13.514</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Two rounds of self-training are sufficient for the gains to largely stabilize.</p>
+        </div>
+        <div>
+          <div class="table-scroll">
+            <table class="research-table">
+              <thead>
+                <tr>
+                  <th>Consensus committee</th>
+                  <th>HPSv2 ↑</th>
+                  <th>ImageReward ↑</th>
+                  <th>PickScore ↑</th>
+                  <th>MPS ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>CLIP + Aesthetic</td>
+                  <td>0.267</td>
+                  <td>0.417</td>
+                  <td>21.099</td>
+                  <td>10.399</td>
+                </tr>
+                <tr>
+                  <td>+ HPS</td>
+                  <td>0.270</td>
+                  <td>0.469</td>
+                  <td>21.143</td>
+                  <td>10.454</td>
+                </tr>
+                <tr>
+                  <td>+ ImageReward</td>
+                  <td>0.271</td>
+                  <td>0.499</td>
+                  <td>21.127</td>
+                  <td>10.477</td>
+                </tr>
+                <tr class="highlight-row">
+                  <td><strong>+ PickScore (5 models total)</strong></td>
+                  <td><strong>0.273</strong></td>
+                  <td><strong>0.563</strong></td>
+                  <td><strong>21.153</strong></td>
+                  <td><strong>10.554</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Using more reward models in the consensus committee produces a cleaner cold-start set and stronger downstream alignment.</p>
+        </div>
+      </div>
+
+      <div class="details-shell" style="margin-top: 1rem;">
+        <summary>More qualitative comparisons from the supplementary source</summary>
+        <div class="details-content">
+          <div class="figure-card">
+            <div class="figure-frame">
+              <img src="./static/images/more_qualitative.png" alt="More qualitative comparisons." loading="lazy">
+            </div>
+            <div class="figure-caption">Additional visualization grid included in the appendix source.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-anchor" id="bibtex">
+  <div class="container is-max-desktop">
+    <div class="section-shell">
+      <h2 class="section-title">BibTeX</h2>
+      <pre class="bibtex-block"><code>@inproceedings{liu2026semidpo,
+  title     = {Learning from Noisy Preferences: A Semi-Supervised Learning Approach to Direct Preference Optimization},
+  author    = {Liu, Xinxin and Li, Ming and Lyu, Zonglin and Shang, Yuzhang and Chen, Chen},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-8">
+        <div class="content">
+          <p>
+            The template is borrowed from the <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
